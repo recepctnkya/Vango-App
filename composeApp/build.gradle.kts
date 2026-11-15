@@ -112,8 +112,8 @@ android {
         applicationId = "com.hextech.vango.v090"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 91010
-        versionName = "0.91-003"
+        versionCode = 91007
+        versionName = "0.91-001"
     }
     packaging {
         resources {
