@@ -18,7 +18,7 @@ workflows:
     max_build_duration: 90
     instance_type: mac_mini_m2
     environment:
-      xcode: latest
+      xcode: 27.0
       java: 17
       vars:
         GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=1'
@@ -63,7 +63,7 @@ workflows:
     integrations:
       app_store_connect: Hexnet Vango
     environment:
-      xcode: latest
+      xcode: 27.0
       java: 17
       vars:
         GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=1'

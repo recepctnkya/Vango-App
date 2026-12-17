@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    kotlin("plugin.serialization") version "2.1.0" // Ensure this matches your Kotlin version
+    kotlin("plugin.serialization") version "2.5.0"
 }
 
 kotlin {
@@ -21,7 +21,6 @@ kotlin {
     }
     
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64()
     ).forEach { iosTarget ->
@@ -112,7 +111,7 @@ android {
         applicationId = "com.hextech.vango.v090"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 91013
+        versionCode = 91014
         versionName = "0.91-001"
     }
     packaging {

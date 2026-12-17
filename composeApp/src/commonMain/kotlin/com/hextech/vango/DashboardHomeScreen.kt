@@ -1167,14 +1167,16 @@ internal fun dimmerDisplayLabel(
     val channel = channels?.dimmers?.firstOrNull { it.id == index }
     channel?.name?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
     val typeId = data.dimNB.getOrElse(index) { 0 }.toInt() and 0xFF
-    if (typeId != 0) {
-        return runCatching {
-            stringResource(getAppContext().vanGO.typeOfStringDim(typeId) as StringResource)
-        }.getOrElse {
-            stringResource(Res.string.settings_rd_panel_dimmer_label, index + 1)
-        }
+    val typeNameResource = if (typeId == 0) null else {
+        runCatching {
+            getAppContext().vanGO.typeOfStringDim(typeId) as? StringResource
+        }.getOrNull()
     }
-    return stringResource(Res.string.settings_rd_panel_dimmer_label, index + 1)
+    return if (typeNameResource != null) {
+        stringResource(typeNameResource)
+    } else {
+        stringResource(Res.string.settings_rd_panel_dimmer_label, index + 1)
+    }
 }
 
 @Composable
@@ -1603,14 +1605,13 @@ internal fun DashboardRelayTile(index: Int, data: VanGoData) {
         else -> OutputUiHold.relayOverride(index) ?: deviceOn
     }
     val visible = channel?.enabled ?: (typeId != 0 || index < data.numOfO)
+    val typeNameResource = if (typeId == 0) null else {
+        runCatching {
+            getAppContext().vanGO.typeOfString(typeId) as? StringResource
+        }.getOrNull()
+    }
     val displayName = channel?.name?.trim()?.takeIf { it.isNotEmpty() }
-        ?: if (typeId == 0) {
-            "CH ${index + 1}"
-        } else {
-            runCatching {
-                stringResource(getAppContext().vanGO.typeOfString(typeId) as StringResource)
-            }.getOrElse { "CH ${index + 1}" }
-        }
+        ?: if (typeNameResource != null) stringResource(typeNameResource) else "CH ${index + 1}"
     val catalogIcon = channel?.icon?.let { PanelIconCatalog.find(it) }
     val legacyIconRes = if (catalogIcon == null) {
         runCatching {

@@ -786,9 +786,14 @@ private fun WaterPumpCard(
             getAppContext().vanGO.typeOfIcon(WATER_PUMP_TYPE_ID) as DrawableResource
         }.getOrNull()
     }
-    val pumpName = runCatching {
-        stringResource(getAppContext().vanGO.typeOfString(WATER_PUMP_TYPE_ID) as StringResource)
-    }.getOrElse { stringResource(Res.string.water_pump_title) }
+    val pumpNameResource = runCatching {
+        getAppContext().vanGO.typeOfString(WATER_PUMP_TYPE_ID) as? StringResource
+    }.getOrNull()
+    val pumpName = if (pumpNameResource != null) {
+        stringResource(pumpNameResource)
+    } else {
+        stringResource(Res.string.water_pump_title)
+    }
 
     Row(
         modifier = modifier
