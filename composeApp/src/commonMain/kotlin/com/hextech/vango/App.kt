@@ -54,8 +54,6 @@ import com.hextech.vango.mqtt.MqttTelemetryManager
 import com.hextech.vango.mqtt.mqttTelemetryManagerRef
 import com.hextech.vango.profile.LoginPreferences
 import com.hextech.vango.profile.SplashLogoPreferences
-import com.hextech.vango.profile.isValidMacFormat
-import com.hextech.vango.profile.normalizeMacForDisplay
 import com.hextech.vango.profile.syncPreferencesFromServerIfLoggedIn
 import com.hextech.vango.profile.SplashLogoState
 import com.hextech.vango.profile.decodeProfileImage
@@ -338,26 +336,23 @@ fun MainAppWithAutoDiscovery() {
     var isConnecting by remember { mutableStateOf(false) }
     var waitingForUserAction by remember { mutableStateOf(false) } // Flag to prevent auto-reconnection when waiting for user
 
-    // Restore only a previously paired BLE adapter; leave discovery to the connection screen.
+    // Defer startup discovery until the main UI is ready; never scan in remote mode.
     LaunchedEffect(Unit) {
-        val savedBleMac = LoginPreferences.getCachedLastBleAdapterMac()
-            ?.let(::normalizeMacForDisplay)
-            ?.takeIf { it.length == 17 && isValidMacFormat(it) }
-        val shouldRestoreBle = savedBleMac != null &&
-            LoginPreferences.getPreferredConnectionMode() != "remote"
+        val shouldDiscoverBle = LoginPreferences.getPreferredConnectionMode() != "remote" &&
+            !remoteModeEnabled.value
 
-        if (shouldRestoreBle) {
+        if (shouldDiscoverBle) {
             if (!getVanGO().checkPermissions()) {
                 if (!sessionConnectionPermGateFinished) {
                     vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.PermissionDenied)
                     return@LaunchedEffect
                 }
-                println("Permissions incomplete but gate finished — continue without BLE reconnect")
+                println("Permissions incomplete but gate finished — continue without BLE discovery")
             } else if (!getAppContext().ble().bluetoothEnabled()) {
                 vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.BluetoothNotEnabled)
             } else if (!getAppContext().ble().bluetoothSupport()) {
                 vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.BluetoothNotSupported)
-            } else if (savedBleMac != null && !initialAutoDiscoveryLaunched) {
+            } else if (!initialAutoDiscoveryLaunched) {
                 initialAutoDiscoveryLaunched = true
                 waitingForUserAction = false
                 bleAutoReconnectEnabled.value = true
@@ -365,13 +360,17 @@ fun MainAppWithAutoDiscovery() {
                 seedIoModuleFromPlatformRegistration()
                 delay(700L)
                 if (!isBleGattLinkReady() && !remoteModeEnabled.value) {
-                    println("Restoring saved VanGO BLE connection: $savedBleMac")
-                    getVanGO().connectByMac(savedBleMac)
+                    println("Starting deferred VanGO IO module discovery...")
+                    getVanGO().discoverVangos()
+                    delay(1_500L)
+                    if (!isBleGattLinkReady() && !remoteModeEnabled.value) {
+                        BleAutoConnect.tryAutoConnect("startup")
+                    }
                 }
             }
         } else {
             initialAutoDiscoveryLaunched = true
-            println("Skipping startup BLE reconnect: remote mode or no saved BLE adapter")
+            println("Skipping startup BLE discovery: remote mode")
         }
 
         var previousConnectionState = vanGoGlobal.value.connectionState
@@ -606,6 +605,12 @@ fun MainAppWithAutoDiscovery() {
         if (isBleGattLinkReady() || remoteModeEnabled.value) return@LaunchedEffect
         if (!bleAutoReconnectEnabled.value) return@LaunchedEffect
         BleAutoConnect.tryAutoConnect("retry-failed")
+        if (!isBleGattLinkReady() &&
+            vanGoGlobal.value.connectionState != BleGattConnectionChain.ConnectingGattServer &&
+            vanGoGlobal.value.connectionState != BleGattConnectionChain.DiscoveringServices
+        ) {
+            getVanGO().discoverVangos()
+        }
     }
 
     LaunchedEffect(state.connectionState, deviceCount, remoteModeOn, ui.selectedTab, ui.settingsPage) {
