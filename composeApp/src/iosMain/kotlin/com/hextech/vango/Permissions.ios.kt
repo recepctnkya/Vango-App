@@ -20,7 +20,9 @@ import platform.Foundation.NSError
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
-private object IosLocationProvider : NSObject(), CLLocationManagerDelegateProtocol {
+private val iosLocationProvider by lazy { IosLocationProvider() }
+
+private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtocol {
     private val manager = CLLocationManager()
     private val mutex = Mutex()
     private var continuation: CancellableContinuation<Pair<Double, Double>?>? = null
@@ -110,7 +112,7 @@ actual fun requestNearbyDevicesPermissions() {
 }
 
 actual fun requestLocationPermissions() {
-    IosLocationProvider.requestPermission()
+    iosLocationProvider.requestPermission()
 }
 
 actual fun requestMissingConnectionPermissions() {
@@ -119,6 +121,6 @@ actual fun requestMissingConnectionPermissions() {
 actual fun requestEnableBluetooth() {
 }
 
-actual suspend fun getLocationUpdates(): Pair<Double, Double>? = IosLocationProvider.getLocation()
+actual suspend fun getLocationUpdates(): Pair<Double, Double>? = iosLocationProvider.getLocation()
 
 actual fun getCountryCityName(lat: Double, long: Double): Pair<String, String> = "" to ""
