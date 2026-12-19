@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -79,7 +78,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -91,7 +89,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -187,7 +184,7 @@ enum class DashboardSection {
     Home, Dim, Water, Climate, Motor, Energy, Settings
 }
 
-/** Swipeable pages (Settings opens separately from footer). */
+/** Dashboard pages navigated through the footer (Settings opens separately). */
 private val DashboardSwipeSections = listOf(
     DashboardSection.Home,
     DashboardSection.Dim,
@@ -197,9 +194,9 @@ private val DashboardSwipeSections = listOf(
     DashboardSection.Energy,
 )
 
-/** Soft pager settle — used for footer taps and fling snap. */
+/** Keep footer navigation quick while preserving a short page transition. */
 private val DashboardPageScrollSpec = tween<Float>(
-    durationMillis = 480,
+    durationMillis = 260,
     easing = FastOutSlowInEasing,
 )
 
@@ -540,6 +537,7 @@ fun DashboardHomeScreen(
             ) {
             HorizontalPager(
                 state = pagerState,
+                userScrollEnabled = false,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -547,67 +545,48 @@ fun DashboardHomeScreen(
                         horizontal = if (isPhoneUi()) 14.dp else 10.dp,
                         vertical = 6.dp,
                     ),
-                beyondViewportPageCount = 1,
-                flingBehavior = PagerDefaults.flingBehavior(
-                    state = pagerState,
-                    snapAnimationSpec = DashboardPageScrollSpec,
-                ),
+                beyondViewportPageCount = 0,
             ) { page ->
-                val pageOffset = (
-                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                    ).absoluteValue
-                // Skip tiny residual offsets (common after nested vertical scroll) to avoid scale jitter.
-                val settledOffset = if (pageOffset < 0.01f) 0f else pageOffset
-                val pageAlpha = (1f - settledOffset * 0.22f).coerceIn(0.78f, 1f)
-                val pageScale = (1f - settledOffset * 0.04f).coerceIn(0.96f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = pageAlpha
-                            scaleX = pageScale
-                            scaleY = pageScale
-                        },
-                ) {
-                when (DashboardSwipeSections[page]) {
-                    DashboardSection.Dim -> PhoneDimScreen(
-                        data = data,
-                        focus = dashboardDimPageFocus,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    DashboardSection.Water -> WaterSystemScreen(
-                        data = data,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    DashboardSection.Climate -> ClimateControlScreen(
-                        data = data,
-                        env = env,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    DashboardSection.Motor -> MotorControlScreen(
-                        data = data,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    DashboardSection.Energy -> EnergyConsumptionScreen(
-                        data = data,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    else -> DashboardMainGrid(
-                        data = data,
-                        env = env,
-                        focus = DashboardSection.Home,
-                        onOpenWater = {
-                            softScrollToPage(
-                                DashboardSwipeSections.indexOf(DashboardSection.Water),
-                            )
-                        },
-                        onOpenDim = { openDimPage(PhoneDimPageFocus.Dimmers) },
-                        onOpenRelays = { openDimPage(PhoneDimPageFocus.Relays) },
-                        onOpenCaravan = { openCaravanPage() },
-                        onOpenHexon = { openHexon() },
-                        showHexonFab = hexonFabOnHome,
-                    )
-                }
+                Box(Modifier.fillMaxSize()) {
+                    when (DashboardSwipeSections[page]) {
+                        DashboardSection.Dim -> PhoneDimScreen(
+                            data = data,
+                            focus = dashboardDimPageFocus,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        DashboardSection.Water -> WaterSystemScreen(
+                            data = data,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        DashboardSection.Climate -> ClimateControlScreen(
+                            data = data,
+                            env = env,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        DashboardSection.Motor -> MotorControlScreen(
+                            data = data,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        DashboardSection.Energy -> EnergyConsumptionScreen(
+                            data = data,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        else -> DashboardMainGrid(
+                            data = data,
+                            env = env,
+                            focus = DashboardSection.Home,
+                            onOpenWater = {
+                                softScrollToPage(
+                                    DashboardSwipeSections.indexOf(DashboardSection.Water),
+                                )
+                            },
+                            onOpenDim = { openDimPage(PhoneDimPageFocus.Dimmers) },
+                            onOpenRelays = { openDimPage(PhoneDimPageFocus.Relays) },
+                            onOpenCaravan = { openCaravanPage() },
+                            onOpenHexon = { openHexon() },
+                            showHexonFab = hexonFabOnHome,
+                        )
+                    }
                 }
             }
             }
