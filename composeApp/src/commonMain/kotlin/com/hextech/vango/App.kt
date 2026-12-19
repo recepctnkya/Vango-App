@@ -336,41 +336,43 @@ fun MainAppWithAutoDiscovery() {
     var isConnecting by remember { mutableStateOf(false) }
     var waitingForUserAction by remember { mutableStateOf(false) } // Flag to prevent auto-reconnection when waiting for user
 
-    // Defer startup discovery until the main UI is ready; never scan in remote mode.
-    LaunchedEffect(Unit) {
-        val shouldDiscoverBle = LoginPreferences.getPreferredConnectionMode() != "remote" &&
-            !remoteModeEnabled.value
-
-        if (shouldDiscoverBle) {
-            if (!getVanGO().checkPermissions()) {
-                if (!sessionConnectionPermGateFinished) {
-                    vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.PermissionDenied)
-                    return@LaunchedEffect
-                }
-                println("Permissions incomplete but gate finished — continue without BLE discovery")
-            } else if (!getAppContext().ble().bluetoothEnabled()) {
-                vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.BluetoothNotEnabled)
-            } else if (!getAppContext().ble().bluetoothSupport()) {
-                vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.BluetoothNotSupported)
-            } else if (!initialAutoDiscoveryLaunched) {
-                initialAutoDiscoveryLaunched = true
-                waitingForUserAction = false
-                bleAutoReconnectEnabled.value = true
-                BleAutoConnect.resetThrottle()
-                seedIoModuleFromPlatformRegistration()
-                delay(700L)
-                if (!isBleGattLinkReady() && !remoteModeEnabled.value) {
-                    println("Starting deferred VanGO IO module discovery...")
-                    getVanGO().discoverVangos()
-                    delay(1_500L)
-                    if (!isBleGattLinkReady() && !remoteModeEnabled.value) {
-                        BleAutoConnect.tryAutoConnect("startup")
-                    }
-                }
+    // Start device discovery automatically when app opens
+    LaunchedEffect(true) {
+        // First check permissions and Bluetooth status
+        if(!getVanGO().checkPermissions()) {
+            if (!sessionConnectionPermGateFinished) {
+                vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.PermissionDenied)
+                return@LaunchedEffect
             }
-        } else {
+            // İzin kapısı atlandı / tamamlandı — BLE olmadan ana uygulamaya devam
+            println("Permissions incomplete but gate finished — continue without BLE discovery")
+            return@LaunchedEffect
+        }
+        
+        if(!getAppContext().ble().bluetoothEnabled()) {
+            vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.BluetoothNotEnabled)
+            return@LaunchedEffect
+        }
+
+        if(!getAppContext().ble().bluetoothSupport()) {
+            vanGoGlobal.value = VanGoGlobal(connectionState = BleGattConnectionChain.BluetoothNotSupported)
+            return@LaunchedEffect
+        }
+
+        // Start automatic discovery / reconnect once per app process
+        if (!initialAutoDiscoveryLaunched) {
             initialAutoDiscoveryLaunched = true
-            println("Skipping startup BLE discovery: remote mode")
+            waitingForUserAction = false
+            bleAutoReconnectEnabled.value = true
+            BleAutoConnect.resetThrottle()
+            seedIoModuleFromPlatformRegistration()
+            println("Starting automatic VanGO IO module discovery + auto-connect...")
+            // Önce tara (cihaz reklamda görünür); ardından bilinen MAC varsa bağlanmayı dene
+            getVanGO().discoverVangos()
+            delay(1_500L)
+            if (!isBleGattLinkReady() && !remoteModeEnabled.value) {
+                BleAutoConnect.tryAutoConnect("startup")
+            }
         }
 
         var previousConnectionState = vanGoGlobal.value.connectionState
@@ -381,7 +383,7 @@ fun MainAppWithAutoDiscovery() {
         // are now handled by VanGoBleService when app goes to background
         // Only handle immediate connection setup here
         while(true) {
-            delay(250L)
+            delay(100L)
 
             val currentState = vanGoGlobal.value.connectionState
             val currentTime = Clock.System.now().toEpochMilliseconds()
@@ -601,9 +603,10 @@ fun MainAppWithAutoDiscovery() {
         waitingForUserAction = false
         isConnecting = false
         showRemoteModeDialog = false
-        delay(5_000L)
+        delay(1_500L)
         if (isBleGattLinkReady() || remoteModeEnabled.value) return@LaunchedEffect
         if (!bleAutoReconnectEnabled.value) return@LaunchedEffect
+        BleAutoConnect.resetThrottle()
         BleAutoConnect.tryAutoConnect("retry-failed")
         if (!isBleGattLinkReady() &&
             vanGoGlobal.value.connectionState != BleGattConnectionChain.ConnectingGattServer &&
